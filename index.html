@@ -1,0 +1,1144 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        /* ==========================================
+           LANDING PAGE OVERLAY
+           ========================================== */
+        #landing-page {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.94) 0%, rgba(127, 29, 29, 0.90) 100%),
+                        url('foto/tugu_pahlawan.png') center/cover no-repeat;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+            overflow-y: auto;
+        }
+        #landing-page.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .lp-card {
+            max-width: 780px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 16px;
+            padding: 40px 36px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+        }
+        .lp-badge {
+            display: inline-block;
+            background-color: #dc2626;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            padding: 6px 14px;
+            border-radius: 999px;
+            margin-bottom: 16px;
+        }
+        .lp-title {
+            margin: 0 0 14px 0;
+            font-size: 34px;
+            font-weight: 800;
+            line-height: 1.25;
+            letter-spacing: -0.5px;
+        }
+        .lp-subtitle {
+            margin: 0 auto 28px auto;
+            max-width: 620px;
+            font-size: 15.5px;
+            line-height: 1.7;
+            color: #e2e8f0;
+        }
+        .lp-highlights {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 32px;
+            text-align: left;
+        }
+        .lp-item {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .lp-item-num {
+            font-size: 11px;
+            font-weight: 700;
+            color: #fca5a5;
+            margin-bottom: 4px;
+        }
+        .lp-item-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #ffffff;
+            line-height: 1.35;
+        }
+        .lp-cta-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background-color: #dc2626;
+            color: #ffffff;
+            border: none;
+            border-radius: 10px;
+            padding: 15px 32px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(220, 38, 38, 0.45);
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        .lp-cta-btn:hover {
+            background-color: #b91c1c;
+            transform: translateY(-2px);
+        }
+        .lp-footer {
+            margin-top: 22px;
+            font-size: 12px;
+            color: #cbd5e1;
+        }
+
+        /* Tombol Back ke Landing Page */
+        .story-top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+        .back-landing-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background-color: #1e293b;
+            color: #ffffff;
+            border: none;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.15s;
+        }
+        .back-landing-btn:hover {
+            background-color: #b91c1c;
+            transform: translateX(-2px);
+        }
+
+        /* Layout Layar Terbelah (Split-Screen) */
+        #container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        #map {
+            width: 65%;
+            height: 100%;
+            position: relative;
+        }
+        /* Panel StoryMap di Sisi Kanan */
+        #story-panel {
+            width: 35%;
+            height: 100%;
+            background-color: #ffffff;
+            border-left: 2px solid #e2e8f0;
+            padding: 24px 26px;
+            overflow-y: auto;
+            box-shadow: -4px 0 15px rgba(0, 0, 0, 0.08);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+        }
+        .story-header {
+            border-bottom: 2px solid #b91c1c;
+            padding-bottom: 12px;
+            margin-bottom: 18px;
+        }
+        .story-badge {
+            display: inline-block;
+            background-color: #fef2f2;
+            color: #b91c1c;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+        #story-title {
+            margin: 0;
+            font-size: 22px;
+            color: #1e293b;
+            line-height: 1.3;
+        }
+        #story-meta {
+            margin-top: 8px;
+            font-size: 13px;
+            color: #475569;
+            line-height: 1.5;
+        }
+        #story-meta i {
+            color: #b91c1c;
+            width: 16px;
+            text-align: center;
+            margin-right: 4px;
+        }
+        #story-image {
+            width: 100%;
+            max-height: 250px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            border: 1px solid #cbd5e1;
+            display: none;
+        }
+        #story-narrative {
+            font-size: 14.5px;
+            line-height: 1.75;
+            color: #334155;
+            text-align: justify;
+            white-space: pre-line;
+            flex-grow: 1;
+        }
+        /* Tombol Navigasi Antar Monumen */
+        .story-nav {
+            display: flex;
+            gap: 10px;
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .story-btn {
+            flex: 1;
+            padding: 10px 14px;
+            border: none;
+            border-radius: 6px;
+            background-color: #1e293b;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .story-btn:hover {
+            background-color: #b91c1c;
+        }
+
+        /* Widget Pengukur Jarak & Rute */
+        #distance-widget {
+            position: absolute;
+            bottom: 24px;
+            left: 12px;
+            z-index: 1000;
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+            width: 295px;
+            font-size: 13px;
+            border: 1px solid #cbd5e1;
+            overflow: hidden;
+        }
+        .dw-header {
+            background-color: #1e293b;
+            color: #ffffff;
+            padding: 10px 14px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .dw-body {
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .dw-group label {
+            display: block;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 4px;
+            font-size: 12px;
+        }
+        .dw-select, .dw-input {
+            width: 100%;
+            padding: 7px 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            font-size: 12.5px;
+            background: #f8fafc;
+            color: #1e293b;
+        }
+        .dw-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .dw-btn {
+            flex: 1;
+            padding: 8px 10px;
+            border: none;
+            border-radius: 5px;
+            font-weight: 600;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .dw-btn-primary {
+            background-color: #b91c1c;
+            color: #ffffff;
+        }
+        .dw-btn-primary:hover {
+            background-color: #991b1b;
+        }
+        .dw-btn-secondary {
+            background-color: #e2e8f0;
+            color: #334155;
+        }
+        .dw-btn-secondary:hover {
+            background-color: #cbd5e1;
+        }
+        #dw-result {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            padding: 9px 10px;
+            color: #7f1d1d;
+            font-size: 12.5px;
+            line-height: 1.55;
+            display: none;
+        }
+        .dw-hint {
+            font-size: 11px;
+            color: #64748b;
+            margin-top: 3px;
+        }
+
+        /* Responsif untuk layar HP / tablet */
+        @media (max-width: 768px) {
+            .lp-card {
+                padding: 28px 20px;
+            }
+            .lp-title {
+                font-size: 24px;
+            }
+            .lp-highlights {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            #container {
+                flex-direction: column;
+            }
+            #map {
+                width: 100%;
+                height: 55%;
+            }
+            #story-panel {
+                width: 100%;
+                height: 45%;
+                border-left: none;
+                border-top: 2px solid #e2e8f0;
+                padding: 18px;
+            }
+            #distance-widget {
+                width: 250px;
+                bottom: 10px;
+                left: 10px;
+            }
+        }
+        </style>
+        <title>StoryMap Monumen Pertempuran 10 November</title>
+    </head>
+    <body>
+        <!-- ==========================================
+             HALAMAN PEMBUKA (LANDING PAGE)
+             ========================================== -->
+        <div id="landing-page">
+            <div class="lp-card">
+                <span class="lp-badge">WebGIS StoryMap Interaktif &bull; Kota Surabaya</span>
+                <h1 class="lp-title">Jejak Sejarah Pertempuran 10 November 1945</h1>
+                <p class="lp-subtitle">
+                    Telusuri titik-titik saksi bisu perjuangan Arek-Arek Suroboyo dalam mempertahankan kemerdekaan Indonesia. Dilengkapi narasi historis, dokumentasi visual, serta fitur penghitung jarak dan rute menuju lokasi monumen.
+                </p>
+
+                <div class="lp-highlights">
+                    <div class="lp-item">
+                        <div class="lp-item-num">DESTINASI 01</div>
+                        <div class="lp-item-name">Hotel Majapahit (Yamato)</div>
+                    </div>
+                    <div class="lp-item">
+                        <div class="lp-item-num">DESTINASI 02</div>
+                        <div class="lp-item-name">Gedung Internatio</div>
+                    </div>
+                    <div class="lp-item">
+                        <div class="lp-item-num">DESTINASI 03</div>
+                        <div class="lp-item-name">Gedung Siola</div>
+                    </div>
+                    <div class="lp-item">
+                        <div class="lp-item-num">DESTINASI 04</div>
+                        <div class="lp-item-name">Tugu Pahlawan</div>
+                    </div>
+                </div>
+
+                <button class="lp-cta-btn" onclick="enterWebGIS()">
+                    <span>Mulai Jelajahi Peta</span>
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+
+                <div class="lp-footer">
+                    Kartografi Interaktif &amp; Visualisasi Digital &bull; Surabaya, Jawa Timur
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             HALAMAN UTAMA WEBGIS STORYMAP
+             ========================================== -->
+        <div id="container">
+            <div id="map"></div>
+
+            <!-- Widget Pengukur Jarak & Rute -->
+            <div id="distance-widget">
+                <div class="dw-header" onclick="toggleDistanceWidget()">
+                    <span><i class="fas fa-route" style="margin-right:6px;"></i>Ukur Jarak & Rute</span>
+                    <span id="dw-toggle-icon">−</span>
+                </div>
+                <div class="dw-body" id="dw-body">
+                    <div class="dw-group">
+                        <label>1. Lokasi Asal (Anda):</label>
+                        <select id="dw-origin-mode" class="dw-select" onchange="handleOriginModeChange()">
+                            <option value="gps">Gunakan Lokasi GPS Saya</option>
+                            <option value="search">Ketik Nama Lokasi / Alamat</option>
+                            <option value="click">Klik Titik di Peta</option>
+                            <option value="monument">Pilih dari Monumen</option>
+                        </select>
+                        <input type="text" id="dw-origin-text" class="dw-input" placeholder="Contoh: Stasiun Gubeng Surabaya" style="display:none; margin-top:5px;">
+                        <select id="dw-origin-monument" class="dw-select" style="display:none; margin-top:5px;"></select>
+                        <div id="dw-origin-status" class="dw-hint">Klik "Hitung Jarak" untuk mendeteksi GPS.</div>
+                    </div>
+
+                    <div class="dw-group">
+                        <label>2. Lokasi Destinasi:</label>
+                        <select id="dw-dest-mode" class="dw-select" onchange="handleDestModeChange()">
+                            <option value="monument">Pilih Monumen Tujuan</option>
+                            <option value="search">Ketik Nama Lokasi / Alamat</option>
+                            <option value="click">Klik Titik Tujuan di Peta</option>
+                        </select>
+                        <select id="dw-dest-monument" class="dw-select" style="margin-top:5px;"></select>
+                        <input type="text" id="dw-dest-text" class="dw-input" placeholder="Contoh: Tunjungan Plaza Surabaya" style="display:none; margin-top:5px;">
+                        <div id="dw-dest-status" class="dw-hint">Pilih salah satu monumen sejarah.</div>
+                    </div>
+
+                    <div class="dw-actions">
+                        <button class="dw-btn dw-btn-primary" onclick="calculateRouteDistance()">Hitung Jarak</button>
+                        <button class="dw-btn dw-btn-secondary" onclick="resetDistanceTool()">Reset</button>
+                    </div>
+
+                    <div id="dw-result"></div>
+                </div>
+            </div>
+
+            <div id="story-panel">
+                <div class="story-header">
+                    <div class="story-top-bar">
+                        <button class="back-landing-btn" onclick="openLandingPage()" title="Kembali ke Halaman Pembuka">
+                            <i class="fas fa-arrow-left"></i> Kembali ke Beranda
+                        </button>
+                        <span class="story-badge">10 November 1945</span>
+                    </div>
+                    <h2 id="story-title">Monumen Sejarah Pertempuran 10 November</h2>
+                    <div id="story-meta">
+                        <div><i class="fas fa-map-marker-alt"></i> <span id="story-address">Pilih salah satu titik monumen pada peta</span></div>
+                        <div id="story-hours-wrap" style="display:none; align-items:center; gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span id="story-hours"></span></div>
+                    </div>
+                </div>
+                <img id="story-image" src="" alt="Foto Monumen Sejarah">
+                <div id="story-narrative">Selamat datang di WebGIS StoryMap Monumen Sejarah Kota Surabaya.
+
+Klik ikon titik monumen pada peta di sebelah kiri (Hotel Majapahit, Gedung Internatio, Gedung Siola, atau Tugu Pahlawan) atau gunakan tombol navigasi di bawah untuk membaca kisah sejarah dan melihat dokumentasi visual setiap lokasi.</div>
+                <div class="story-nav">
+                    <button class="story-btn" onclick="navigateMonument(-1)"><i class="fas fa-chevron-left"></i> Sebelumnya</button>
+                    <button class="story-btn" onclick="navigateMonument(1)">Selanjutnya <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="data/AdministrasiKotaSurabaya_2.js"></script>
+        <script src="data/MonumenSejarah_3.js"></script>
+        <script>
+        function enterWebGIS() {
+            document.getElementById('landing-page').classList.add('hidden');
+            setTimeout(function() {
+                map.invalidateSize();
+                setBounds();
+            }, 300);
+        }
+
+        function openLandingPage() {
+            document.getElementById('landing-page').classList.remove('hidden');
+        }
+
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        })
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    var img = popup._contentNode.querySelector('td img');
+                    if (img) {
+                        if (img.complete && img.naturalHeight > 0) {
+                            popup.update();
+                        } else {
+                            img.addEventListener('load', function() { popup.update(); });
+                            img.addEventListener('error', function() { popup.update(); });
+                        }
+                    }
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            if (bounds_group.getLayers().length) {
+                map.fitBounds(bounds_group.getBounds());
+            }
+        }
+
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.google.at/permissions/geoguidelines/attr-guide.html">Map data ©2015 Google</a>',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        map.addLayer(layer_GoogleSatellite_0);
+
+        map.createPane('pane_ESRITopografi_1');
+        map.getPane('pane_ESRITopografi_1').style.zIndex = 401;
+        var layer_ESRITopografi_1 = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_ESRITopografi_1',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        map.addLayer(layer_ESRITopografi_1);
+
+        function pop_AdministrasiKotaSurabaya_2(feature, layer) {
+            var popupContent = '<table></table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                addClassToPopupIfMedia(content, e.popup);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_AdministrasiKotaSurabaya_2_0() {
+            return {
+                pane: 'pane_AdministrasiKotaSurabaya_2',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_AdministrasiKotaSurabaya_2');
+        map.getPane('pane_AdministrasiKotaSurabaya_2').style.zIndex = 402;
+        map.getPane('pane_AdministrasiKotaSurabaya_2').style['mix-blend-mode'] = 'normal';
+        var layer_AdministrasiKotaSurabaya_2 = new L.geoJson(json_AdministrasiKotaSurabaya_2, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_AdministrasiKotaSurabaya_2',
+            layerName: 'layer_AdministrasiKotaSurabaya_2',
+            pane: 'pane_AdministrasiKotaSurabaya_2',
+            onEachFeature: pop_AdministrasiKotaSurabaya_2,
+            style: style_AdministrasiKotaSurabaya_2_0,
+        });
+        bounds_group.addLayer(layer_AdministrasiKotaSurabaya_2);
+        map.addLayer(layer_AdministrasiKotaSurabaya_2);
+
+        var monumentLayers = [];
+        var currentMonumentIndex = -1;
+
+        function updateStoryPanel(feature, layer) {
+            var props = feature.properties;
+            document.getElementById('story-title').innerText = props['Name'] || 'Tanpa Nama';
+            document.getElementById('story-address').innerText = props['Alamat'] || '-';
+
+            var hoursWrap = document.getElementById('story-hours-wrap');
+            if (props['Jam Operasional']) {
+                document.getElementById('story-hours').innerText = props['Jam Operasional'];
+                hoursWrap.style.display = 'block';
+            } else {
+                hoursWrap.style.display = 'none';
+            }
+
+            var imgEl = document.getElementById('story-image');
+            if (props['Foto']) {
+                imgEl.src = props['Foto'];
+                imgEl.style.display = 'block';
+            } else {
+                imgEl.style.display = 'none';
+            }
+
+            document.getElementById('story-narrative').innerText = props['Narasi'] || 'Narasi belum tersedia.';
+            document.getElementById('story-panel').scrollTop = 0;
+
+            if (layer && layer.getLatLng) {
+                map.flyTo(layer.getLatLng(), 16, { duration: 1.2 });
+            }
+        }
+
+        function pop_MonumenSejarah_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2"><strong>' + (feature.properties['Name'] !== null ? autolinker.link(String(feature.properties['Name']).replace(/'/g, '\'').toLocaleString()) : '') + '</strong></td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Alamat'] !== null ? autolinker.link(String(feature.properties['Alamat']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) {
+                addClassToPopupIfMedia(content, e.popup);
+            });
+            layer.bindPopup(content, { maxHeight: 400 });
+
+            var idx = monumentLayers.length;
+            monumentLayers.push({ feature: feature, layer: layer });
+
+            layer.on('click', function() {
+                currentMonumentIndex = idx;
+                updateStoryPanel(feature, layer);
+            });
+        }
+
+        function navigateMonument(direction) {
+            if (monumentLayers.length === 0) return;
+            if (currentMonumentIndex === -1) {
+                currentMonumentIndex = 0;
+            } else {
+                currentMonumentIndex = (currentMonumentIndex + direction + monumentLayers.length) % monumentLayers.length;
+            }
+            var target = monumentLayers[currentMonumentIndex];
+            target.layer.openPopup();
+            updateStoryPanel(target.feature, target.layer);
+        }
+
+        function style_MonumenSejarah_3_0() {
+            return {
+                pane: 'pane_MonumenSejarah_3',
+                rotationAngle: 0.0,
+                rotationOrigin: 'center center',
+                icon: L.icon({
+                    iconUrl: 'markers/MonumenSejarah_3.svg',
+                    iconSize: [34, 34]
+                }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_MonumenSejarah_3');
+        map.getPane('pane_MonumenSejarah_3').style.zIndex = 403;
+        map.getPane('pane_MonumenSejarah_3').style['mix-blend-mode'] = 'normal';
+        var layer_MonumenSejarah_3 = new L.geoJson(json_MonumenSejarah_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_MonumenSejarah_3',
+            layerName: 'layer_MonumenSejarah_3',
+            pane: 'pane_MonumenSejarah_3',
+            onEachFeature: pop_MonumenSejarah_3,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_MonumenSejarah_3_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_MonumenSejarah_3);
+        map.addLayer(layer_MonumenSejarah_3);
+
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        var x = null;
+        var marker = null;
+        var z = null;
+        photonControl.on('selected', function(e) {
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+
+        var overlaysTree = [
+            {label: '<img src="legend/MonumenSejarah_3.png" /> Monumen Sejarah', layer: layer_MonumenSejarah_3},
+            {label: '<img src="legend/AdministrasiKotaSurabaya_2.png" /> Administrasi Kota Surabaya', layer: layer_AdministrasiKotaSurabaya_2},
+            {label: "ESRI Topografi", layer: layer_ESRITopografi_1, radioGroup: 'bm' },
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0, radioGroup: 'bm' },
+        ];
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            collapsed: false, 
+        });
+        lay.addTo(map);
+
+        document.addEventListener("DOMContentLoaded", function() {
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight();
+            });	
+            if (controlLayersElement) {
+                controlLayersElement.addEventListener('click', function(event) {
+                    var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+                    if (toggleLayerHeaderPointer) {
+                        newLayersListHeight();
+                    }
+                });
+            }
+            setTimeout(function() { toggleLayerControl.click(); }, 10);
+            setTimeout(function() { toggleLayerControl.click(); }, 10);
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+            }
+            map.invalidateSize();
+        });       
+        setBounds();
+
+        // ==========================================
+        // FITUR PENGUKUR JARAK & RUTE ANTAR LOKASI
+        // ==========================================
+        var originLatLng = null;
+        var destLatLng = null;
+        var originMarker = null;
+        var destMarker = null;
+        var routeLayer = null;
+        var activeClickTarget = null;
+
+        function populateMonumentSelects() {
+            var originSel = document.getElementById('dw-origin-monument');
+            var destSel = document.getElementById('dw-dest-monument');
+            if (!originSel || !destSel) return;
+
+            originSel.innerHTML = '';
+            destSel.innerHTML = '';
+
+            monumentLayers.forEach(function(item, index) {
+                var name = item.feature.properties['Name'] || ('Monumen ' + (index + 1));
+                var opt1 = document.createElement('option');
+                opt1.value = index;
+                opt1.text = name;
+                originSel.appendChild(opt1);
+
+                var opt2 = document.createElement('option');
+                opt2.value = index;
+                opt2.text = name;
+                destSel.appendChild(opt2);
+            });
+        }
+        populateMonumentSelects();
+
+        function toggleDistanceWidget() {
+            var body = document.getElementById('dw-body');
+            var icon = document.getElementById('dw-toggle-icon');
+            if (body.style.display === 'none') {
+                body.style.display = 'flex';
+                icon.innerText = '−';
+            } else {
+                body.style.display = 'none';
+                icon.innerText = '+';
+            }
+        }
+
+        function handleOriginModeChange() {
+            var mode = document.getElementById('dw-origin-mode').value;
+            var monSel = document.getElementById('dw-origin-monument');
+            var textIn = document.getElementById('dw-origin-text');
+            var status = document.getElementById('dw-origin-status');
+            activeClickTarget = null;
+
+            monSel.style.display = (mode === 'monument') ? 'block' : 'none';
+            textIn.style.display = (mode === 'search') ? 'block' : 'none';
+
+            if (mode === 'monument') {
+                status.innerText = 'Pilih monumen sebagai titik awal.';
+            } else if (mode === 'search') {
+                status.innerText = 'Ketik nama tempat/alamat di Surabaya.';
+            } else if (mode === 'click') {
+                activeClickTarget = 'origin';
+                status.innerText = 'Silakan klik titik lokasi asal di peta...';
+            } else {
+                status.innerText = 'Klik "Hitung Jarak" untuk mendeteksi GPS.';
+            }
+        }
+
+        function handleDestModeChange() {
+            var mode = document.getElementById('dw-dest-mode').value;
+            var monSel = document.getElementById('dw-dest-monument');
+            var textIn = document.getElementById('dw-dest-text');
+            var status = document.getElementById('dw-dest-status');
+            activeClickTarget = null;
+
+            monSel.style.display = (mode === 'monument') ? 'block' : 'none';
+            textIn.style.display = (mode === 'search') ? 'block' : 'none';
+
+            if (mode === 'monument') {
+                status.innerText = 'Pilih salah satu monumen sejarah.';
+            } else if (mode === 'search') {
+                status.innerText = 'Ketik nama lokasi/alamat tujuan.';
+            } else {
+                activeClickTarget = 'dest';
+                status.innerText = 'Silakan klik titik lokasi tujuan di peta...';
+            }
+        }
+
+        map.on('click', function(e) {
+            if (activeClickTarget === 'origin') {
+                originLatLng = e.latlng;
+                setCustomPin('origin', originLatLng, 'Lokasi Asal');
+                document.getElementById('dw-origin-status').innerText =
+                    'Koordinat: ' + originLatLng.lat.toFixed(5) + ', ' + originLatLng.lng.toFixed(5);
+                activeClickTarget = null;
+            } else if (activeClickTarget === 'dest') {
+                destLatLng = e.latlng;
+                setCustomPin('dest', destLatLng, 'Lokasi Tujuan');
+                document.getElementById('dw-dest-status').innerText =
+                    'Koordinat: ' + destLatLng.lat.toFixed(5) + ', ' + destLatLng.lng.toFixed(5);
+                activeClickTarget = null;
+            }
+        });
+
+        function setCustomPin(type, latlng, label) {
+            var color = type === 'origin' ? '#16a34a' : '#dc2626';
+            var markerHtml = '<div style="background:' + color + ';width:15px;height:15px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 6px rgba(0,0,0,0.6);"></div>';
+            var icon = L.divIcon({ html: markerHtml, className: '', iconSize: [20, 20], iconAnchor: [10, 10] });
+
+            if (type === 'origin') {
+                if (originMarker) map.removeLayer(originMarker);
+                originMarker = L.marker(latlng, { icon: icon }).addTo(map).bindPopup(label).openPopup();
+            } else {
+                if (destMarker) map.removeLayer(destMarker);
+                destMarker = L.marker(latlng, { icon: icon }).addTo(map).bindPopup(label).openPopup();
+            }
+        }
+
+        function geocodeLocation(query) {
+            var searchQuery = query.toLowerCase().includes('surabaya') ? query : (query + ', Surabaya');
+            var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(searchQuery);
+            return fetch(url)
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data && data.length > 0) {
+                        return {
+                            latlng: L.latLng(parseFloat(data[0].lat), parseFloat(data[0].lon)),
+                            name: data[0].display_name.split(',')[0]
+                        };
+                    }
+                    throw new Error('Lokasi "' + query + '" tidak ditemukan.');
+                });
+        }
+
+        function resolveOrigin() {
+            var mode = document.getElementById('dw-origin-mode').value;
+            if (mode === 'monument') {
+                var idx = document.getElementById('dw-origin-monument').value;
+                var item = monumentLayers[idx];
+                originLatLng = item.layer.getLatLng();
+                setCustomPin('origin', originLatLng, 'Asal: ' + item.feature.properties['Name']);
+                return Promise.resolve(originLatLng);
+            } else if (mode === 'click') {
+                if (!originLatLng) return Promise.reject(new Error('Silakan klik titik lokasi asal di peta terlebih dahulu.'));
+                return Promise.resolve(originLatLng);
+            } else if (mode === 'search') {
+                var q = document.getElementById('dw-origin-text').value.trim();
+                if (!q) return Promise.reject(new Error('Silakan ketik nama lokasi asal Anda.'));
+                return geocodeLocation(q).then(function(res) {
+                    originLatLng = res.latlng;
+                    setCustomPin('origin', originLatLng, 'Asal: ' + res.name);
+                    document.getElementById('dw-origin-status').innerText = 'Ditemukan: ' + res.name;
+                    return originLatLng;
+                });
+            } else {
+                return new Promise(function(resolve, reject) {
+                    if (!navigator.geolocation) {
+                        reject(new Error('Browser tidak mendukung GPS. Gunakan mode Ketik Nama Lokasi atau Klik Peta.'));
+                        return;
+                    }
+                    navigator.geolocation.getCurrentPosition(
+                        function(pos) {
+                            originLatLng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+                            setCustomPin('origin', originLatLng, 'Lokasi Anda Saat Ini');
+                            document.getElementById('dw-origin-status').innerText =
+                                'GPS: ' + originLatLng.lat.toFixed(4) + ', ' + originLatLng.lng.toFixed(4);
+                            resolve(originLatLng);
+                        },
+                        function(err) {
+                            reject(new Error('Gagal mendeteksi GPS (' + err.message + '). Coba pilih mode "Ketik Nama Lokasi" atau "Klik Titik di Peta".'));
+                        },
+                        { enableHighAccuracy: true, timeout: 10000 }
+                    );
+                });
+            }
+        }
+
+        function resolveDestination() {
+            var mode = document.getElementById('dw-dest-mode').value;
+            if (mode === 'monument') {
+                var idx = document.getElementById('dw-dest-monument').value;
+                var item = monumentLayers[idx];
+                destLatLng = item.layer.getLatLng();
+                return Promise.resolve(destLatLng);
+            } else if (mode === 'click') {
+                if (!destLatLng) return Promise.reject(new Error('Silakan klik titik lokasi tujuan di peta terlebih dahulu.'));
+                return Promise.resolve(destLatLng);
+            } else {
+                var q = document.getElementById('dw-dest-text').value.trim();
+                if (!q) return Promise.reject(new Error('Silakan ketik nama lokasi tujuan.'));
+                return geocodeLocation(q).then(function(res) {
+                    destLatLng = res.latlng;
+                    setCustomPin('dest', destLatLng, 'Tujuan: ' + res.name);
+                    document.getElementById('dw-dest-status').innerText = 'Ditemukan: ' + res.name;
+                    return destLatLng;
+                });
+            }
+        }
+
+        function calculateRouteDistance() {
+            var resultBox = document.getElementById('dw-result');
+            resultBox.style.display = 'block';
+            resultBox.innerHTML = 'Memproses lokasi dan menghitung rute...';
+
+            Promise.all([resolveOrigin(), resolveDestination()])
+                .then(function(coords) {
+                    fetchAndDrawRoute(coords[0], coords[1]);
+                })
+                .catch(function(err) {
+                    resultBox.innerHTML = err.message;
+                });
+        }
+
+        function fetchAndDrawRoute(start, end) {
+            var resultBox = document.getElementById('dw-result');
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+            }
+
+            var straightMeters = start.distanceTo(end);
+            var straightKm = (straightMeters / 1000).toFixed(2);
+
+            var osrmUrl = 'https://router.project-osrm.org/route/v1/driving/' +
+                start.lng + ',' + start.lat + ';' + end.lng + ',' + end.lat +
+                '?overview=full&geometries=geojson';
+
+            fetch(osrmUrl)
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data.routes && data.routes.length > 0) {
+                        var route = data.routes[0];
+                        var roadKm = (route.distance / 1000).toFixed(2);
+                        var durationMin = Math.max(1, Math.round(route.duration / 60));
+
+                        routeLayer = L.geoJSON(route.geometry, {
+                            style: {
+                                color: '#b91c1c',
+                                weight: 5,
+                                opacity: 0.85
+                            }
+                        }).addTo(map);
+
+                        map.fitBounds(routeLayer.getBounds(), { padding: [50, 50] });
+
+                        resultBox.innerHTML =
+                            '<strong>Jarak Rute Jalan:</strong> ' + roadKm + ' km<br>' +
+                            '<strong>Estimasi Waktu:</strong> ± ' + durationMin + ' menit<br>' +
+                            '<strong>Jarak Garis Lurus:</strong> ' + straightKm + ' km';
+                    } else {
+                        drawStraightFallback(start, end, straightKm, resultBox);
+                    }
+                })
+                .catch(function() {
+                    drawStraightFallback(start, end, straightKm, resultBox);
+                });
+        }
+
+        function drawStraightFallback(start, end, straightKm, resultBox) {
+            routeLayer = L.polyline([start, end], {
+                color: '#b91c1c',
+                weight: 4,
+                dashArray: '8, 8'
+            }).addTo(map);
+            map.fitBounds(routeLayer.getBounds(), { padding: [50, 50] });
+            resultBox.innerHTML = '<strong>Jarak Garis Lurus:</strong> ' + straightKm + ' km';
+        }
+
+        function resetDistanceTool() {
+            if (originMarker) { map.removeLayer(originMarker); originMarker = null; }
+            if (destMarker) { map.removeLayer(destMarker); destMarker = null; }
+            if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+            originLatLng = null;
+            destLatLng = null;
+            activeClickTarget = null;
+            document.getElementById('dw-result').style.display = 'none';
+            document.getElementById('dw-origin-status').innerText = 'Siap menghitung ulang.';
+            document.getElementById('dw-dest-status').innerText = 'Pilih tujuan.';
+            setBounds();
+        }
+        </script>        
+    </body>
+</html>
